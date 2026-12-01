@@ -2,7 +2,10 @@
 
 This repository provides a workflow for training and evaluating machine learning models on microbial abundance time series. Its aim is to predict changes in microbial communities and identify observations that fall outside model-derived prediction intervals.
 
-The workflow starts with a microbial abundance table and a reference list of taxa. An optional matching metadata table can describe environmental conditions or other sample characteristics. Metadata are used as input features; prediction targets are microbial abundances. Outputs include trained models, predictions, evaluation metrics, prediction intervals, and an interactive plot for exploring potential anomalies.
+The workflow starts with a microbial abundance table and a reference list of taxa. An optional matching
+metadata table can describe environmental conditions or other sample characteristics. Metadata are used as
+input features; prediction targets are microbial abundances. Outputs include trained models, predictions,
+evaluation metrics, prediction intervals, and an interactive plot for exploring potential anomalies.
 
 The workflow is under active development. Read [Project status](#project-status) and [Current execution limitations](#current-execution-limitations) before running an analysis. The input examples illustrate file structure; they are not a validated end-to-end training example.
 
@@ -162,7 +165,11 @@ Relative input and output paths are resolved from the directory where you launch
 
 The runner passes experiment-specific paths to all stages, including the reference taxa file for interval calculation and the prepared table and taxa mapping for visualization. Parent directories are created before output files are written. Logging continues to use the repository's `logs/` directory.
 
-Scaler arguments always name the **complete file**, such as `results/my_experiment/models/scaler.pkl`. Pass that same filename when saving, evaluating, or calculating intervals; do not pass just the model directory. Existing scaler files do not need to be moved. For standalone scripts, use `--scaler-path`; the interval script accepts both `--scaler` and `--scaler-path`. The training script's `--path` argument continues to name a model directory.
+Scaler arguments always name the **complete file**, such as `results/my_experiment/models/scaler.pkl`. Pass
+that same filename when saving, evaluating, or calculating intervals; do not pass just the model directory.
+Existing scaler files do not need to be moved. For standalone scripts, use `--scaler-path`; the interval
+script accepts both `--scaler` and `--scaler-path`. The training script's `--path` argument continues to name
+a model directory.
 
 Paths with spaces are supported. When entering them in a terminal, quote the entire argument, for example `--scaler-path "results/my experiment/models/scaler.pkl"`. The runner passes paths directly to subprocesses as separate arguments.
 
@@ -186,7 +193,11 @@ To select several stages, separate their names with commas:
 python scripts/run_pipeline.py --stages preprocess,train,predict,evaluate
 ```
 
-The implemented stages are `preprocess`, `train`, `predict`, `evaluate`, `interval`, and `visualize`. They execute in that fixed order, regardless of their order in `--stages`. Empty selections, unknown stage names, and retraining requests produce a command-line error before output directories are created. Later stages depend on files created by earlier stages, so selecting `predict` alone requires existing models and data splits. Visualization also needs the interval and anomaly outputs.
+The implemented stages are `preprocess`, `train`, `predict`, `evaluate`, `interval`, and `visualize`. They
+execute in that fixed order, regardless of their order in `--stages`. Empty selections, unknown stage names,
+and retraining requests produce a command-line error before output directories are created. Later stages
+depend on files created by earlier stages, so selecting `predict` alone requires existing models and data
+splits. Visualization also needs the interval and anomaly outputs.
 
 To inspect the generated commands without executing the stages:
 
@@ -247,7 +258,10 @@ python scripts/plot_taxa_anomalies.py \
 
 The scaler is required to restore saved predictions to abundance units. `--split-sizes` is optional for standalone plotting because split boundaries can be inferred from prediction array lengths; when provided, the saved boundaries are checked against those lengths. Prediction rows must cover the prepared observations exactly.
 
-New interval tables carry explicit `Time` labels. Legacy interval tables without `Time` use the test boundary from predictions or the split-size file. Only surplus leading NaN padding is removed; gaps within the test period keep their original positions. Mismatched lengths or sample labels produce an error instead of shifting curves to the end of the time series. Regenerate inconsistent interval outputs before plotting them.
+New interval tables carry explicit `Time` labels. Legacy interval tables without `Time` use the test boundary
+from predictions or the split-size file. Only surplus leading NaN padding is removed; gaps within the test
+period keep their original positions. Mismatched lengths or sample labels produce an error instead of shifting
+curves to the end of the time series. Regenerate inconsistent interval outputs before plotting them.
 
 ## Retrain existing models on a new dataset
 
@@ -275,9 +289,17 @@ python scripts/retraining.py \
 
 For a standalone LSTM, select `--model-architecture lstm` and omit `--tcn-path`. The source models must include their saved training configuration and accept the same input shape and microbial targets as the current preprocessing. Older models with incompatible input or output shapes are rejected.
 
-`--include-metadata` is a Boolean flag for this standalone command. Omit it and `--metadata` if the original model used no metadata. When metadata are enabled, their retained fields must match the source scaler's named features; field order is aligned to that schema. The reference taxa and their order must match `--source-mapping`. Taxa absent from the new abundance table remain zero-filled against that fixed reference.
+`--include-metadata` is a Boolean flag for this standalone command. Omit it and `--metadata` if the original
+model used no metadata. When metadata are enabled, their retained fields must match the source scaler's named
+features; field order is aligned to that schema. The reference taxa and their order must match
+`--source-mapping`. Taxa absent from the new abundance table remain zero-filled against that fixed reference.
 
-Training and validation fractions must be positive, sum to less than one, and leave nonempty training, validation, and test sets. `--epochs` (default 10) and `--batch-size` (default 32) apply to both the primary retrained models and each interval ensemble member. `--num-models` (default 5) controls an additional ensemble of independently retrained copies of the source models. Validation residuals determine interval widths in abundance units; test observations are reserved for evaluation and anomaly detection. The interval method's statistical coverage still needs scientific verification.
+Training and validation fractions must be positive, sum to less than one, and leave nonempty training,
+validation, and test sets. `--epochs` (default 10) and `--batch-size` (default 32) apply to both the primary
+retrained models and each interval ensemble member. `--num-models` (default 5) controls an additional ensemble
+of independently retrained copies of the source models. Validation residuals determine interval widths in
+abundance units; test observations are reserved for evaluation and anomaly detection. The interval method's
+statistical coverage still needs scientific verification.
 
 The output directory contains the usual `models/`, `tables/`, `intermediate/`, and `figures/` artifacts: retrained model files, an unchanged copy of the original scaler, prepared observations, taxa mapping, splits and boundaries, predictions, metrics, dated intervals, anomalies, and an interactive plot. Each retraining run needs a fresh output directory so that an earlier run is not overwritten.
 
