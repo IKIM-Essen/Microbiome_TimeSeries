@@ -242,7 +242,10 @@ Start with `complete_df.csv` to check the prepared data, then inspect the evalua
 
 Mean absolute error (MAE) measures average absolute prediction error. Root mean squared error (RMSE) gives greater weight to larger errors. Normalized RMSE (NRMSE) divides RMSE by the standard deviation of the observed values in the evaluated set. MAE and RMSE are computed after inverse scaling, so their units depend on the abundance scale supplied as input.
 
-The ensemble produces lower and upper prediction bounds for each taxon. An anomaly is an observation above the upper bound or below the lower bound in the test period. This flags a departure from the model-derived range; it does not by itself establish a biological community shift or its cause. Interpretation depends on input quality, model performance, and the interval method's assumptions and coverage.
+The ensemble produces lower and upper prediction bounds for each taxon. An anomaly is an observation above the upper
+bound or below the lower bound in the test period. This flags a departure from the model-derived range; it does not by
+itself establish a biological community shift or its cause. Interpretation depends on input quality, model performance,
+and the interval method's assumptions and coverage.
 
 ### Explore the interactive plot
 
