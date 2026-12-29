@@ -28,6 +28,8 @@ DEFAULT_STAGES = (
     "interval",
     "visualize",
 )
+OPTIONAL_STAGES = ("shap",)
+AVAILABLE_STAGES = DEFAULT_STAGES + OPTIONAL_STAGES
 
 
 def _parse_stages(value):
@@ -44,11 +46,11 @@ def _parse_stages(value):
             "Use the separate scripts/retraining.py workflow for tcn_lstm or lstm."
         )
 
-    invalid = [stage for stage in requested if stage not in DEFAULT_STAGES]
+    invalid = [stage for stage in requested if stage not in AVAILABLE_STAGES]
     if invalid:
         raise argparse.ArgumentTypeError(
             f"Unknown stage(s): {', '.join(invalid)}. "
-            f"Choose from: {', '.join(DEFAULT_STAGES)}."
+            f"Choose from: {', '.join(AVAILABLE_STAGES)}."
         )
     return requested
 
@@ -135,6 +137,8 @@ def build_paths(profile):
     p["plot_output"] = os.path.join(
         base, paths.get("figures", "figures"), "plot_taxa_anomalies.html"
     )
+    for kind in ("tables", "figures", "intermediate"):
+        p[f"shap_{kind}"] = os.path.join(base, paths.get(kind, kind), "shap")
     return p
 
 
@@ -152,8 +156,9 @@ def main():
         default=DEFAULT_STAGES,
         metavar="STAGE[,STAGE...]",
         help=(
-            f"Comma-separated stages: {', '.join(DEFAULT_STAGES)}. "
-            "Defaults to all stages, executed in pipeline order. "
+            f"Comma-separated stages: {', '.join(AVAILABLE_STAGES)}. "
+            "Defaults to the six standard stages, executed in pipeline order. "
+            "SHAP runs only when explicitly selected. "
             "Retraining is not supported by this runner."
         ),
     )
@@ -175,6 +180,27 @@ def main():
     profile = load_profile(args.profile)
     validate_profile(profile, required_keys=["project", "paths"])
     pp = build_paths(profile)
+    if "shap" in requested:
+        shap_options = profile.get("shap", {})
+        if not isinstance(shap_options, dict):
+            parser.error("The profile's shap section must be a mapping")
+        component = shap_options.get("component", "full")
+        model_arch = profile.get("model_architecture")
+        if model_arch not in {"tcn_lstm", "lstm"}:
+            parser.error("SHAP supports only tcn_lstm and standalone lstm experiments")
+        if component not in {"full", "tcn"} or (
+            component == "tcn" and model_arch != "tcn_lstm"
+        ):
+            parser.error(
+                "SHAP component must be full, or tcn for a tcn_lstm experiment"
+            )
+        targets = shap_options.get("targets")
+        if targets is not None and (
+            not isinstance(targets, list)
+            or not targets
+            or any(not isinstance(target, str) for target in targets)
+        ):
+            parser.error("SHAP targets must be a nonempty list of target keys")
     if not args.dry_run:
         _ensure_dirs(profile)
 
@@ -318,6 +344,50 @@ def main():
             "--output",
             pp["plot_output"],
         ]
+        run_cmd(cmd, dry_run=args.dry_run)
+
+    # Optional explanation stage: independent of predictions, intervals, and plots.
+    if "shap" in requested:
+        cmd = [
+            sys.executable,
+            os.path.join(ROOT_DIR, "scripts", "shap_analysis.py"),
+            "--splits-input",
+            pp["splits_output"],
+            "--complete-input",
+            pp["complete_csv"],
+            "--dic-taxa",
+            pp["mapping_output"],
+            "--scaler-path",
+            pp["scaler"],
+            "--tcn-path",
+            pp["tcn_model"],
+            "--lstm-path",
+            pp["lstm_model"],
+            "--model-architecture",
+            "tcn" if component == "tcn" else model_arch,
+            "--tables-dir",
+            pp["shap_tables"],
+            "--figures-dir",
+            pp["shap_figures"],
+            "--values-dir",
+            pp["shap_intermediate"],
+        ]
+        for option, default in (
+            ("split", "test"),
+            ("background_size", 100),
+            ("explain_size", 100),
+            ("nsamples", 200),
+            ("seed", 42),
+            ("max_display", 20),
+        ):
+            cmd.extend(
+                [
+                    f"--{option.replace('_', '-')}",
+                    str(shap_options.get(option, default)),
+                ]
+            )
+        if shap_options.get("targets"):
+            cmd.extend(["--targets", *shap_options["targets"]])
         run_cmd(cmd, dry_run=args.dry_run)
 
     if args.dry_run:

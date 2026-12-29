@@ -28,6 +28,19 @@ parameters:
 # Valid variants are: tcn_lstm, attention, lstm
 model_architecture: tcn_lstm
 
+# Optional explanation stage: selected with --stages shap, never run by default.
+# component: tcn explains only the TCN from a tcn_lstm experiment; full explains
+# the TCN + residual LSTM or the standalone LSTM selected above.
+shap:
+  component: full
+  split: test
+  background_size: 100
+  explain_size: 100
+  nsamples: 200
+  seed: 42
+  max_display: 20
+  # targets: [Target1, Target2]  # Omit to explain every microbial target.
+
 # ===============================
 # Folder names for the output, change if you want, but the default makes quite sense, trust me.
 # ===============================
