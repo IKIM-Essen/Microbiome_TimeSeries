@@ -147,6 +147,17 @@ model_architecture: tcn_lstm
 
 `model_architecture` selects the model to train. The code contains options for `tcn_lstm` (a temporal convolutional network with an LSTM residual model), `lstm`, `attention`, and `metadata_parallel`. These options use different preprocessing and model paths; their end-to-end compatibility still needs validation.
 
+Saved target arrays have shape `(observations, taxa)`. Training aligns those targets with the model's
+output shape; current models use a single-step axis, `(observations, 1, taxa)`. For `tcn_lstm` and the
+bacterial branch of `metadata_parallel`, each LSTM residual is the observed abundance minus the TCN
+prediction for the **same observation and taxon**. Training and validation use the same alignment, and
+incompatible prediction dimensions produce an error.
+
+Earlier fresh-training code could broadcast residuals across observations and pass flat targets to
+single-step model outputs. To obtain corrected results, train new models from scratch and regenerate
+their predictions, evaluation metrics, intervals, and downstream analyses in a new experiment directory.
+Existing prepared splits can be reused. Updating the code does not repair previously trained weights.
+
 Set `parameters.include_metadata` to `True` or `False` in the profile. For standalone preprocessing, use `--include-metadata True` or `--include-metadata False` (case-insensitive). Standalone preprocessing defaults to `False`; the supplied profile enables metadata.
 
 For `tcn_lstm` and `lstm`, enabled metadata are added to the input features. For `attention` and `metadata_parallel`, metadata are required and supplied as a separate input branch; they are kept out of the bacterial lag features. All architectures use microbial abundances as prediction targets. Requesting a metadata-specific architecture with metadata disabled produces a command-line error.

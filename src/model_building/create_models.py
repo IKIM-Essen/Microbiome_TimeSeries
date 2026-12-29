@@ -215,10 +215,10 @@ def fit_model(
             logger.info("Starting TCN model training")
             tcn_model.fit(
                 X_train,
-                y_train,
+                _targets_for_model(tcn_model, y_train),
                 epochs=100,
                 batch_size=32,
-                validation_data=(X_val, y_val),
+                validation_data=(X_val, _targets_for_model(tcn_model, y_val)),
             )
             logger.info("TCN model training completed")
 
@@ -226,10 +226,10 @@ def fit_model(
             # Residuals are the difference between the true target and the TCN prediction.
             logger.info("Computing residuals for LSTM training")
             y_tcn_pred = tcn_model.predict(X_train)
-            residuals = y_train - y_tcn_pred
+            residuals = _prediction_residuals(y_train, y_tcn_pred)
 
             y_pred_tcn_val = tcn_model.predict(X_val)
-            residuals_val = y_val - y_pred_tcn_val
+            residuals_val = _prediction_residuals(y_val, y_pred_tcn_val)
             logger.info("Residuals computed successfully")
 
             # --- Train LSTM on residuals ---
@@ -237,10 +237,10 @@ def fit_model(
             es = EarlyStopping(monitor="loss", mode="min", verbose=1, patience=10)
             lstm_model.fit(
                 X_train,
-                residuals,
+                _targets_for_model(lstm_model, residuals),
                 epochs=100,
                 batch_size=32,
-                validation_data=(X_val, residuals_val),
+                validation_data=(X_val, _targets_for_model(lstm_model, residuals_val)),
                 callbacks=[es],
             )
             logger.info("LSTM model training completed")
@@ -264,8 +264,8 @@ def fit_model(
             es = EarlyStopping(monitor="loss", mode="min", verbose=1, patience=10)
             lstm.fit(
                 X_train,
-                y_train,
-                validation_data=(X_val, y_val),
+                _targets_for_model(lstm, y_train),
+                validation_data=(X_val, _targets_for_model(lstm, y_val)),
                 epochs=100,
                 batch_size=5,
                 verbose=0,
@@ -291,8 +291,11 @@ def fit_model(
             es = EarlyStopping(monitor="loss", mode="min", verbose=1, patience=10)
             attention.fit(
                 [X_train, X_meta_train],
-                y_train,
-                validation_data=([X_val, X_meta_val], y_val),
+                _targets_for_model(attention, y_train),
+                validation_data=(
+                    [X_val, X_meta_val],
+                    _targets_for_model(attention, y_val),
+                ),
                 epochs=100,
                 batch_size=32,
                 callbacks=[es],
@@ -316,20 +319,20 @@ def fit_model(
             logger.info("Starting TCN model training")
             tcn_model.fit(
                 X_train,
-                y_train,
+                _targets_for_model(tcn_model, y_train),
                 epochs=100,
                 batch_size=32,
-                validation_data=(X_val, y_val),
+                validation_data=(X_val, _targets_for_model(tcn_model, y_val)),
             )
             logger.info("TCN model training completed")
             # --- Compute residuals ---
             # Residuals are the difference between the true target and the TCN prediction.
             logger.info("Computing residuals for LSTM training")
             y_tcn_pred = tcn_model.predict(X_train)
-            residuals = y_train - y_tcn_pred
+            residuals = _prediction_residuals(y_train, y_tcn_pred)
 
             y_pred_tcn_val = tcn_model.predict(X_val)
-            residuals_val = y_val - y_pred_tcn_val
+            residuals_val = _prediction_residuals(y_val, y_pred_tcn_val)
             logger.info("Residuals computed successfully")
 
             # --- Train LSTM on residuals ---
@@ -337,10 +340,10 @@ def fit_model(
             es = EarlyStopping(monitor="loss", mode="min", verbose=1, patience=10)
             lstm_model.fit(
                 X_train,
-                residuals,
+                _targets_for_model(lstm_model, residuals),
                 epochs=100,
                 batch_size=32,
-                validation_data=(X_val, residuals_val),
+                validation_data=(X_val, _targets_for_model(lstm_model, residuals_val)),
                 callbacks=[es],
             )
             logger.info("LSTM model training completed")
@@ -355,10 +358,10 @@ def fit_model(
             es = EarlyStopping(monitor="loss", mode="min", verbose=1, patience=10)
             metadata_model.fit(
                 X_meta_train,
-                y_train,
+                _targets_for_model(metadata_model, y_train),
                 epochs=100,
                 batch_size=32,
-                validation_data=(X_meta_val, y_val),
+                validation_data=(X_meta_val, _targets_for_model(metadata_model, y_val)),
                 callbacks=[es],
             )
             logger.info("LSTM model training completed")
@@ -382,13 +385,31 @@ def fit_model(
 
 
 def _targets_for_model(model, targets):
+    """Align flat saved targets with a flat or single-step model output."""
     targets = np.asarray(targets)
+    if targets.ndim != 2:
+        raise ValueError("Training targets must have shape (samples, microbial taxa)")
+    if isinstance(model.output_shape, list):
+        raise ValueError("Training requires a single microbial prediction output")
     shape = tuple(model.output_shape[1:])
     if shape == (targets.shape[1],):
         return targets
     if shape == (1, targets.shape[1]):
         return targets[:, None, :]
-    raise ValueError("Source models must predict one step for the microbial targets")
+    raise ValueError("Models must predict one step for the microbial targets")
+
+
+def _prediction_residuals(targets, predictions):
+    """Subtract matching observations, never broadcasting across samples."""
+    targets = np.asarray(targets)
+    predictions = np.asarray(predictions)
+    if predictions.ndim == 3 and predictions.shape[1] == 1:
+        predictions = predictions[:, 0, :]
+    if targets.ndim != 2 or predictions.shape != targets.shape:
+        raise ValueError(
+            "Targets and single-step predictions must have matching (samples, taxa) shapes"
+        )
+    return targets - predictions
 
 
 def fit_model_retraining(
@@ -408,10 +429,8 @@ def fit_model_retraining(
             validation_data=(X_val, _targets_for_model(tcn, y_val)),
             verbose=0,
         )
-        # Flatten the single-step output before subtraction to avoid broadcasting
-        # (samples, targets) against (samples, 1, targets) across different samples.
-        residuals = y_train - tcn.predict(X_train, verbose=0).reshape(y_train.shape)
-        residuals_val = y_val - tcn.predict(X_val, verbose=0).reshape(y_val.shape)
+        residuals = _prediction_residuals(y_train, tcn.predict(X_train, verbose=0))
+        residuals_val = _prediction_residuals(y_val, tcn.predict(X_val, verbose=0))
 
     lstm.fit(
         X_train,
