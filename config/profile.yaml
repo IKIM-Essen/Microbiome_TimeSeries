@@ -28,6 +28,24 @@ parameters:
 # Valid variants are: tcn_lstm, attention, lstm
 model_architecture: tcn_lstm
 
+# Optional dashboard stage: python scripts/run_pipeline.py --stages dashboard
+# Display settings do not change preprocessing or model fitting.
+dashboard:
+  min_dates_per_month: 4
+  max_gap_days: 21
+  abundance_unit: "Abundance (input units)"
+  initial_view: results
+  input_only: false
+  # site_name: "Sampling site name"  # Defaults to project.name.
+  # sampling_start: "2024-01-01"     # Defaults to the first observed date.
+  # sampling_end: "2025-12-31"       # Defaults to the last observed date.
+  # default_metadata_field: prev_3_days_patient
+  # metadata_fields:
+  #   prev_3_days_patient:
+  #     type: numeric               # numeric, categorical, or date.
+  #     label: "Patients in the preceding three days"
+  #     unit: "patients"
+
 # ===============================
 # Folder names for the output, change if you want, but the default makes quite sense, trust me.
 # ===============================

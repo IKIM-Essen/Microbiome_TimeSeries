@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Experiment dashboard</title>
+    <style>
+      /* DASHBOARD_CSS */
+    </style>
+    <script>
+      /* PLOTLY_JS */
+    </script>
+  </head>
+  <body>
+    <main
+      id="experiment-dashboard"
+      aria-label="Sampling and model results dashboard"
+    >
+      <header class="heading">
+        <div class="eyebrow" data-site></div>
+        <h1>Microbial time series</h1>
+        <p class="subtle" data-description></p>
+      </header>
+      <p data-loading>Loading experiment data…</p>
+      <p data-error role="alert" hidden></p>
+      <nav class="view-nav" aria-label="Dashboard view">
+        <button
+          class="view-tab"
+          type="button"
+          data-view="input"
+          aria-pressed="false"
+          aria-controls="input-panel"
+        >
+          Input data
+        </button>
+        <button
+          class="view-tab"
+          type="button"
+          data-view="results"
+          aria-pressed="false"
+          aria-controls="results-panel"
+        >
+          Model results
+        </button>
+        <button class="view-tab print-action" type="button" data-print>
+          Print / PDF
+        </button>
+      </nav>
+      <section
+        id="results-panel"
+        data-results-panel
+        hidden
+        aria-label="Model results"
+      >
+        <div class="panel result-main">
+          <div class="panel-head">
+            <div>
+              <h2>Observed &amp; predicted abundances</h2>
+              <span class="subtle" data-unit></span>
+            </div>
+            <label class="field-control"
+              >Taxon
+              <select data-taxon aria-label="Taxon"></select
+            ></label>
+          </div>
+          <div class="plot-actions">
+            <button class="calendar-link" type="button" data-export="results">
+              Save SVG
+            </button>
+          </div>
+          <div
+            class="result-chart"
+            data-results-chart
+            aria-label="Observed and predicted values"
+          ></div>
+          <div class="result-metrics" aria-live="polite">
+            <div>
+              <div class="metric-label">Test MAE</div>
+              <span class="metric-value" data-mae></span>
+            </div>
+            <div>
+              <div class="metric-label">Test RMSE</div>
+              <span class="metric-value" data-rmse></span>
+            </div>
+            <div>
+              <div class="metric-label">Outside interval</div>
+              <span class="metric-value" data-violation-count></span>
+            </div>
+          </div>
+          <div class="metric-scope" data-metric-scope></div>
+        </div>
+        <div class="result-bottom">
+          <section class="panel" aria-label="Interval violations">
+            <div class="panel-head">
+              <h2>Interval violations</h2>
+              <span class="subtle" data-table-count></span>
+            </div>
+            <div class="table-scroll">
+              <table class="result-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Sampling date</th>
+                    <th scope="col">Observed</th>
+                    <th scope="col">Interval</th>
+                    <th scope="col">Direction</th>
+                  </tr>
+                </thead>
+                <tbody data-anomaly-rows></tbody>
+              </table>
+            </div>
+          </section>
+          <aside class="panel" aria-label="Selected result" aria-live="polite">
+            <div class="sample-label" data-result-phase></div>
+            <div class="sample-date" data-result-date></div>
+            <div class="observation-values">
+              <div>
+                <span>Observed </span><strong data-result-observed></strong>
+              </div>
+              <div>
+                <span>Predicted </span><strong data-result-predicted></strong>
+              </div>
+            </div>
+            <dl class="details" data-result-context></dl>
+            <button class="calendar-link" type="button" data-open-calendar>
+              Open this date in the calendar →
+            </button>
+          </aside>
+        </div>
+      </section>
+      <section
+        id="input-panel"
+        data-input-panel
+        hidden
+        aria-label="Input observations"
+      >
+        <section class="panel coverage" aria-label="Monthly sampling coverage">
+          <div class="panel-head">
+            <h2>Sampling coverage</h2>
+            <span class="subtle" data-coverage-guide></span>
+          </div>
+          <div data-coverage></div>
+          <div class="legend">
+            <span class="legend-item"
+              ><span class="key"></span>At or above guide</span
+            >
+            <span class="legend-item"
+              ><span class="key low"></span>Below guide *</span
+            >
+            <span class="legend-item">† Partial month</span>
+            <span class="legend-item">— Outside sampling span</span>
+          </div>
+        </section>
+        <div class="body-grid">
+          <section class="panel" aria-label="Sampling month calendar">
+            <div class="panel-head">
+              <h2 data-month-title></h2>
+              <span class="subtle" data-month-count></span>
+            </div>
+            <div class="weekdays" aria-hidden="true">
+              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span
+              ><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+            <div class="days" data-calendar></div>
+            <div class="legend">
+              <span class="legend-item"
+                ><span class="key sample"></span>Sample collected</span
+              ><span class="legend-item"
+                ><span class="key"></span>No sample</span
+              ><span class="legend-item">× Missing selected metadata</span>
+            </div>
+          </section>
+          <aside
+            class="panel"
+            aria-label="Selected sample metadata"
+            aria-live="polite"
+          >
+            <p class="empty" data-empty-month hidden>
+              No observations in this month.
+            </p>
+            <div data-input-sample>
+              <div class="sample-label">Selected sample</div>
+              <div class="sample-date" data-sample-date></div>
+              <div class="subtle" data-sample-id></div>
+              <label class="field-control" data-sample-picker hidden
+                >Observation on this date
+                <select
+                  data-sample
+                  aria-label="Observation on selected date"
+                ></select
+              ></label>
+              <dl class="details" data-details></dl>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <section class="panel" data-metadata-panel aria-label="Linked metadata">
+        <div class="panel-head">
+          <div>
+            <h2>Metadata over time</h2>
+            <span class="subtle" data-chart-scope></span>
+          </div>
+          <label class="field-control"
+            >Metadata field
+            <select data-field aria-label="Metadata field"></select
+          ></label>
+        </div>
+        <div class="panel-head">
+          <span class="chart-label" data-metadata-unit></span
+          ><span class="chart-reading" data-reading aria-live="polite"></span>
+        </div>
+        <div class="plot-actions">
+          <button class="calendar-link" type="button" data-export="metadata">
+            Save SVG
+          </button>
+        </div>
+        <div
+          class="chart-host"
+          data-chart
+          aria-label="Selected metadata values"
+        ></div>
+      </section>
+      <footer class="footer">
+        Saved observations and predictions · interval violations describe
+        model-derived bounds, not biological causes.
+      </footer>
+    </main>
+    <script id="dashboard-data" type="application/json">
+      /* DASHBOARD_DATA */
+    </script>
+    <script>
+      /* DASHBOARD_JS */
+    </script>
+  </body>
+</html>
