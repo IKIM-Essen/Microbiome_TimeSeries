@@ -28,6 +28,7 @@ DEFAULT_STAGES = (
     "interval",
     "visualize",
 )
+AVAILABLE_STAGES = DEFAULT_STAGES + ("dashboard",)
 
 
 def _parse_stages(value):
@@ -44,11 +45,11 @@ def _parse_stages(value):
             "Use the separate scripts/retraining.py workflow for tcn_lstm or lstm."
         )
 
-    invalid = [stage for stage in requested if stage not in DEFAULT_STAGES]
+    invalid = [stage for stage in requested if stage not in AVAILABLE_STAGES]
     if invalid:
         raise argparse.ArgumentTypeError(
             f"Unknown stage(s): {', '.join(invalid)}. "
-            f"Choose from: {', '.join(DEFAULT_STAGES)}."
+            f"Choose from: {', '.join(AVAILABLE_STAGES)}."
         )
     return requested
 
@@ -94,7 +95,9 @@ def build_paths(profile):
         input_dir, input_files.get("timeseries", "timeseries.tsv")
     )
     p["taxa"] = os.path.join(input_dir, input_files.get("taxa", "taxa.tsv"))
-    p["metadata"] = os.path.join(input_dir, input_files.get("metadata", "metadata.tsv"))
+    p["metadata"] = os.path.join(
+        input_dir, input_files.get("metadata") or "metadata.tsv"
+    )
 
     # output/derived files
     paths = profile.get("paths", {})
@@ -152,8 +155,9 @@ def main():
         default=DEFAULT_STAGES,
         metavar="STAGE[,STAGE...]",
         help=(
-            f"Comma-separated stages: {', '.join(DEFAULT_STAGES)}. "
-            "Defaults to all stages, executed in pipeline order. "
+            f"Comma-separated stages: {', '.join(AVAILABLE_STAGES)}. "
+            "Defaults to the six standard stages, executed in pipeline order. "
+            "The dashboard stage is optional. "
             "Retraining is not supported by this runner."
         ),
     )
@@ -166,7 +170,7 @@ def main():
     requested = args.stages
 
     # Parse CLI arguments before loading the pipeline's dependencies.
-    from src.utils.config import load_profile, validate_profile
+    from src.utils.profile import load_profile, validate_profile
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -319,6 +323,17 @@ def main():
             pp["plot_output"],
         ]
         run_cmd(cmd, dry_run=args.dry_run)
+
+    if "dashboard" in requested:
+        run_cmd(
+            [
+                sys.executable,
+                os.path.join(ROOT_DIR, "scripts", "dashboard.py"),
+                "--profile",
+                args.profile,
+            ],
+            dry_run=args.dry_run,
+        )
 
     if args.dry_run:
         logging.info("Dry run finished; no stages were executed")

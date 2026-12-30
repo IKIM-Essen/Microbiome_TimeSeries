@@ -193,7 +193,8 @@ To select several stages, separate their names with commas:
 python scripts/run_pipeline.py --stages preprocess,train,predict,evaluate
 ```
 
-The implemented stages are `preprocess`, `train`, `predict`, `evaluate`, `interval`, and `visualize`. They
+The standard stages are `preprocess`, `train`, `predict`, `evaluate`, `interval`, and `visualize`. An optional
+`dashboard` stage creates the combined input and results dashboard described below. Selected stages
 execute in that fixed order, regardless of their order in `--stages`. Empty selections, unknown stage names,
 and retraining requests produce a command-line error before output directories are created. Later stages
 depend on files created by earlier stages, so selecting `predict` alone requires existing models and data
@@ -236,7 +237,10 @@ Start with `complete_df.csv` to check the prepared data, then inspect the evalua
 
 Mean absolute error (MAE) measures average absolute prediction error. Root mean squared error (RMSE) gives greater weight to larger errors. Normalized RMSE (NRMSE) divides RMSE by the standard deviation of the observed values in the evaluated set. MAE and RMSE are computed after inverse scaling, so their units depend on the abundance scale supplied as input.
 
-The ensemble produces lower and upper prediction bounds for each taxon. An anomaly is an observation above the upper bound or below the lower bound in the test period. This flags a departure from the model-derived range; it does not by itself establish a biological community shift or its cause. Interpretation depends on input quality, model performance, and the interval method's assumptions and coverage.
+The ensemble produces lower and upper prediction bounds for each taxon. An anomaly is an observation above the upper
+bound or below the lower bound in the test period. This flags a departure from the model-derived range; it does not by
+itself establish a biological community shift or its cause. Interpretation depends on input quality, model performance,
+and the interval method's assumptions and coverage.
 
 ### Explore the interactive plot
 
@@ -262,6 +266,80 @@ New interval tables carry explicit `Time` labels. Legacy interval tables without
 from predictions or the split-size file. Only surplus leading NaN padding is removed; gaps within the test
 period keep their original positions. Mismatched lengths or sample labels produce an error instead of shifting
 curves to the end of the time series. Regenerate inconsistent interval outputs before plotting them.
+
+### Explore the experiment dashboard
+
+The first-draft dashboard combines the sampling calendar, raw metadata, saved predictions, intervals,
+and interval violations for the site described by one experiment profile. Create it from existing outputs:
+
+```bash
+python scripts/dashboard.py --profile config/profile.yaml
+```
+
+It writes `figures/dashboard.html` inside the experiment directory, respecting the profile's `paths`
+settings. The file embeds its data and plotting library and can be opened locally without a web server
+or network connection. The existing `plot_taxa_anomalies.html` visualization remains available.
+
+You can also select the optional pipeline stage:
+
+```bash
+python scripts/run_pipeline.py --stages dashboard
+python scripts/run_pipeline.py --stages dashboard --dry-run
+```
+
+The default six-stage run does not include the dashboard. To inspect inputs before preprocessing or
+training, use `python scripts/dashboard.py --profile config/profile.yaml --input-only`. Alternatively,
+set `dashboard.input_only: true` in the profile. Use `--output path/to/dashboard.html` for a custom output.
+Relative paths follow the existing working-directory convention, even when the profile lives elsewhere.
+
+The full dashboard requires the original abundance table, `complete_df.csv`, `dic_TargTax.pkl`,
+`predictions.npz`, and the original fitted `scaler.pkl` from the same experiment. Saved split boundaries
+are checked when available. It restores predictions to input abundance units and rejects inconsistent
+sample identifiers, target counts, or split lengths. Prediction-interval tables are optional: absent
+intervals are shown as unavailable. The violation table is calculated from the loaded observations and
+bounds; it does not require the separate anomaly TSV. Interior interval gaps keep their original dates.
+
+The **Input data** view counts distinct sampling dates, with a calendar for a selected month and details
+for each observation. ISO dates and ISO timestamps are supported. Multiple observations on one day
+count as one sampling date and can be selected individually. Timestamp plots use UTC; the calendar
+uses the written date portion of each identifier. Raw metadata are matched by sample identifier,
+including when their column order differs, and retain fields excluded from model fitting. Blank cells
+and common missing-value tokens remain missing rather than becoming zero. Metadata are optional when
+disabled for model fitting; an existing metadata file is still displayed, and `input_files.metadata: null`
+explicitly omits it from the dashboard.
+
+The **Model results** view selects a taxon and separates the saved-model prediction from the interval
+ensemble mean. Training, validation, and test periods are labeled. MAE and RMSE describe the selected
+taxon's test observations in the configured abundance units. Interval-violation counts use only test
+observations with usable bounds. Selecting a point or violation links the sample details, metadata,
+and calendar. In the results view, horizontal zoom is shared between the model and metadata plots.
+
+Configure display settings in the profile's `dashboard` section. `min_dates_per_month` defaults to 4;
+this is a sampling guide, not a validation of data quality. The sampling span defaults to the first and
+last observed dates. Partial boundary months are marked separately. Set `sampling_start` and
+`sampling_end` to an explicitly known sampling period when available; the period must contain every
+sample. `max_gap_days` defaults to 21 and breaks connecting lines across longer gaps.
+
+`site_name` defaults to the experiment name. `abundance_unit` labels the original numeric scale and
+does not convert values into percentages. `default_metadata_field` selects the initial track. Numeric,
+categorical, and ISO date-valued fields are detected automatically; override their type, label, and
+units as needed:
+
+```yaml
+dashboard:
+  site_name: "Sampling site A"
+  abundance_unit: "Relative abundance (fraction)"
+  default_metadata_field: prev_3_days_patient
+  metadata_fields:
+    prev_3_days_patient:
+      type: numeric
+      label: "Patients in the preceding three days"
+      unit: "patients"
+```
+
+Use **Save SVG** on a model or metadata plot to export a vector figure. **Print / PDF** prints the current
+view through the browser. The dashboard reads saved artifacts and performs no model fitting. This draft
+has been checked with small fixtures; real experiments and very large numbers of taxa still need review.
 
 ## Retrain existing models on a new dataset
 
@@ -316,6 +394,7 @@ The runner supplies experiment-specific paths to the stage scripts. Running a sc
 | `scripts/evaluation.py` | Compare predictions with observations and save error metrics. |
 | `scripts/interval.py` | Estimate prediction intervals and detect observations outside them. |
 | `scripts/plot_taxa_anomalies.py` | Create the interactive HTML plot. |
+| `scripts/dashboard.py` | Create the site-specific sampling, metadata, and model-results dashboard from an experiment profile. |
 | `scripts/retraining.py` | Adapt saved `tcn_lstm` or `lstm` models to new data using the original scaler and schema, saving a separate experiment. |
 
 ## Datasets and historical analyses
